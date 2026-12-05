@@ -1,0 +1,9 @@
+# Runtime (installed into local .venv, see scripts)
+torch==2.5.1            # CUDA build, installed from https://download.pytorch.org/whl/cu121
+numpy
+gguf                    # GGUF parser (own loader, no llama.cpp)
+safetensors             # optional safetensors loader
+fastapi
+uvicorn[standard]
+requests                # model downloader
+torchao                 # int4/int8 weight-only quantization kernels

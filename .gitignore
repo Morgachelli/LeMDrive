@@ -1,0 +1,32 @@
+# Byte-compiled / optimized
+__pycache__/
+*.py[cod]
+*.so
+
+# Local virtualenv (never commit)
+.venv/
+venv/
+env/
+
+# Models are large binaries — never commit
+models/
+*.gguf
+*.safetensors
+*.bin
+
+# Build / dist
+build/
+dist/
+*.egg-info/
+
+# Logs & temp
+*.log
+tmp/
+.cache/
+docs/.bench_cache.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
