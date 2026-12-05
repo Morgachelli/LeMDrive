@@ -22,7 +22,7 @@ class LeMDriveModel:
         else:
             self.lm_head = self.embed
             self._tied = True
-        self.kv = KVCache(cfg, device, dtype=torch.float32, kv_dtype=eng.kv_dtype)
+        self.kv = KVCache(cfg, device, dtype=torch.float16, kv_dtype=eng.kv_dtype)
         self.blocks = [
             Block(cfg, self.r, i, self.kv, eng, eng.device_for_layer(i, cfg.n_layers))
             for i in range(cfg.n_layers)

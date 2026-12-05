@@ -26,7 +26,7 @@ def apply_rope(x: torch.Tensor, theta: float, pos: int) -> torch.Tensor:
     half = hd // 2
     inv = 1.0 / (theta ** (torch.arange(0, half, device=x.device).float() / half))
     ang = torch.outer(torch.tensor([pos], device=x.device).float(), inv)
-    cos, sin = ang.cos(), ang.sin()
+    cos, sin = ang.cos().to(x.dtype), ang.sin().to(x.dtype)
     x1, x2 = x[..., :half], x[..., half:]
     return torch.cat([x1 * cos - x2 * sin, x2 * cos + x1 * sin], dim=-1)
 
@@ -84,6 +84,12 @@ class NameResolver:
             raise KeyError(f"tensor not found: layer={layer} role={role} expert={expert}")
         return self.sd[name]
 
+    def name(self, layer: int, role: str, expert: int | None = None) -> str:
+        name = self._find(layer, role, expert)
+        if name is None:
+            raise KeyError(f"tensor not found: layer={layer} role={role} expert={expert}")
+        return name
+
     def has(self, layer: int, role: str, expert: int | None = None) -> bool:
         return self._find(layer, role, expert) is not None
 
@@ -140,21 +146,23 @@ class Attention:
 class MoEFFN:
     def __init__(self, cfg, r: NameResolver, layer_idx: int, eng: EngineConfig, device: str):
         self.cfg = cfg
+        self.r = r
         self.n_expert = cfg.n_expert
         self.top_k = cfg.n_expert_used
         self.device = device
         self.layer_idx = layer_idx
         self.experts_on_cpu = eng.experts_on_cpu(layer_idx)
         self.gate = r.get(layer_idx, "router").to(device)
-        host = "cpu" if self.experts_on_cpu else device
-        self.w1 = [r.get(layer_idx, "w1", e).to(host) for e in range(self.n_expert)]
-        self.w3 = [r.get(layer_idx, "w3", e).to(host) for e in range(self.n_expert)]
-        self.w2 = [r.get(layer_idx, "w2", e).to(host) for e in range(self.n_expert)]
+        # store expert tensor NAMES (lazy): dequantized only when routed
+        self.w1_names = [r.name(layer_idx, "w1", e) for e in range(self.n_expert)]
+        self.w3_names = [r.name(layer_idx, "w3", e) for e in range(self.n_expert)]
+        self.w2_names = [r.name(layer_idx, "w2", e) for e in range(self.n_expert)]
 
     def _expert_fwd(self, x: torch.Tensor, e: int) -> torch.Tensor:
-        w1, w3, w2 = self.w1[e], self.w3[e], self.w2[e]
-        if self.experts_on_cpu and self.device == "cuda":
-            w1 = w1.cuda(); w3 = w3.cuda(); w2 = w2.cuda()
+        dev = self.device
+        w1 = self.r.sd[self.w1_names[e]].to(dev)
+        w3 = self.r.sd[self.w3_names[e]].to(dev)
+        w2 = self.r.sd[self.w2_names[e]].to(dev)
         return (F.silu(x @ w1.t()) * (x @ w3.t())) @ w2.t()
 
     def __call__(self, x: torch.Tensor) -> torch.Tensor:

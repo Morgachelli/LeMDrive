@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import torch
 
 from .config import EngineConfig, HardwareInfo
-from .loader import load_config, load_state_dict
+from .loader import LazyGGUFTensors, load_config
 from .memory import MemoryManager, detect_hardware
 from .model import LeMDriveModel
 from .sampler import sample
@@ -44,7 +44,8 @@ class LeMDriveEngine:
         t0 = time.time()
         mcfg = load_config(self.cfg.model_path)
         self.cfg.set_total_layers(mcfg.n_layers)
-        sd = load_state_dict(self.cfg.model_path)
+        sd = LazyGGUFTensors(self.cfg.model_path,
+                             cache_bytes=2 * 1024 ** 3 if self.cfg.device == "cuda" else 4 * 1024 ** 3)
         dev = self.cfg.device
         self.model = LeMDriveModel(mcfg, sd, self.cfg, dev)
         self.tok = build_tokenizer(self.cfg)
