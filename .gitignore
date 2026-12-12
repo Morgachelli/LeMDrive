@@ -24,6 +24,12 @@ dist/
 tmp/
 .cache/
 docs/.bench_cache.json
+logs/
+
+# Binaries / zips
+bin/*.zip
+bin/*.exe
+bin/*.dll
 
 # OS / editor
 .DS_Store
